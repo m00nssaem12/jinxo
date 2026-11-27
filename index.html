@@ -258,6 +258,7 @@ button.ghost{background:#8a55c9;color:#fff;box-shadow:0 4px 0 rgba(60,10,90,.45)
 .jr.done{font-family:'Jua';font-size:15px;padding:4px 8px}
 .wait-t{color:var(--yellow);animation:blink 1.2s infinite;margin:6px 0}
 .jalert{margin-top:12px;background:var(--yellow);color:var(--ink);font-family:'Jua';font-size:clamp(20px,2vw,30px);padding:8px 20px;border-radius:14px;animation:blink 1.2s infinite}
+.spell{color:#b8f5d0;font-size:15px;margin:2px 0 6px}.spell b,#sheet .warn b{color:var(--yellow);font-family:'Jua'}
 .hvote .vote-item.req{outline:4px solid var(--yellow);background:rgba(255,210,63,.18)}
 </style>
 </head>
@@ -1571,6 +1572,67 @@ const TOPICS = [
  '스마트폰 앱 이름','유튜브에서 보는 것','과학실에 있는 것','미술 시간 준비물','음악 시간에 하는 것','도서관에 있는 것','역사 속 인물','한국을 대표하는 것','세계 여러 나라의 음식','5글자 이상인 동물'
 ];
 
+/* ---------------- 금지어 · 맞춤법 도우미 ---------------- */
+// 비교할 때는 한글 음절·영문만 남김 (시1발, 똥.똥 같은 꼼수 막기)
+const banNorm = s => String(s||'').normalize('NFC').toLowerCase().replace(/[^가-힣a-z]/g,'');
+const BAN_WORDS = [
+  // 똥·오줌
+  '똥','오줌','쉬야','응가','방귀','설사','똥꼬','똥침','항문','토사물',
+  // 욕설·비속어
+  '씨발','시발','씨바','시바','씨빨','시빨','씨팔','시팔','쓰발','쓰바','쒸발','쉬발','슈발','십알','씨벌','시벌','씹','씨부랄','십새',
+  '개새','새끼','색기','섀끼','쌔끼','병신','븅신','빙신','등신','존나','졸라','존내','지랄','미친','미췬','미쳣','또라이',
+  '닥쳐','닥치','꺼져','엿먹','좆','좃','니애미','느금','니미','애미','에미','썅','쌍놈','쌍년','염병','옘병','개놈','개년',
+  '찐따','틀딱','급식충','맘충','꼬추','보지','자지','섹스','야동','자위',
+  'fuck','shit','bitch','sex','porn'
+];
+// 금지어가 들어 있지만 괜찮은 말
+const BAN_OK = ['개똥벌레','말똥가리','시발점','시발역','시바견','시바이누','졸라맨','등신대','등신불','에미리트',
+  '씹기','씹는','씹다','씹어','새끼손가락','새끼발가락','새끼고양이','새끼강아지','새끼오리','새끼곰','새끼돼지','새끼사자','새끼새'];
+function banCheck(text, custom){
+  const raw=String(text||'').normalize('NFC');
+  if(/[ᄀ-ᇿㄱ-ㆎﾠ-ￜ]/.test(raw)) return 'ㅋ, ㅅ 같은 자음·모음만 따로 쓸 수 없어요';
+  let t=banNorm(raw); BAN_OK.forEach(w=>{ t=t.split(w).join('·'); });
+  const extra=String(custom||'').split(/[\n,]/).map(banNorm).filter(Boolean);
+  if(BAN_WORDS.concat(extra).some(w=>t.includes(w)) || /(^|\D)18(\D|$)/.test(raw)) return '🙅 바르고 고운 말만 쓸 수 있어요';
+  return null;
+}
+
+// 자주 틀리는 말 → 바른 말 (긴 말부터 바꿈)
+const SPELL = {
+  '떡볶기':'떡볶이','떡뽁이':'떡볶이','떡복이':'떡볶이','떡뽀끼':'떡볶이','라볶기':'라볶이','라뽁이':'라볶이','쫄볶기':'쫄볶이',
+  '찌게':'찌개','돈까스':'돈가스','쥬스':'주스','초콜렛':'초콜릿','쵸콜릿':'초콜릿','쵸콜렛':'초콜릿','쵸코':'초코','케익':'케이크','케잌':'케이크',
+  '바베큐':'바비큐','소세지':'소시지','쏘세지':'소시지','비스켓':'비스킷','카스테라':'카스텔라','도너츠':'도넛','도우넛':'도넛','크로와상':'크루아상',
+  '셀러드':'샐러드','스파케티':'스파게티','피짜':'피자','핏자':'피자','요쿠르트':'요구르트','마요네스':'마요네즈','케찹':'케첩','캐첩':'케첩','캐찹':'케첩',
+  '쨈':'잼','쏘스':'소스','마시멜로우':'마시멜로','마쉬멜로':'마시멜로','깎두기':'깍두기','깍뚜기':'깍두기','육계장':'육개장','순대국':'순댓국',
+  '뽁음밥':'볶음밥','복음밥':'볶음밥','탕슉':'탕수육','탕수욕':'탕수육','식헤':'식혜','오무라이스':'오므라이스','게란':'계란','김빱':'김밥',
+  '오랜지':'오렌지','메론':'멜론','파인에플':'파인애플','파인애풀':'파인애플','참왜':'참외','복숭화':'복숭아','복슝아':'복숭아','아보가도':'아보카도',
+  '브로컬리':'브로콜리','브로꼴리':'브로콜리','토마도':'토마토','도마토':'토마토','깨잎':'깻잎','깻닢':'깻잎','깨닢':'깻잎',
+  '팽귄':'펭귄','펜귄':'펭귄','캉가루':'캥거루','코뿔쏘':'코뿔소','침팬치':'침팬지','팬더':'판다','다람지':'다람쥐','헴스터':'햄스터','앵무세':'앵무새',
+  '돌고레':'돌고래','꽃계':'꽃게','랍스타':'랍스터','바닷가제':'바닷가재','까멜레온':'카멜레온','장수풍댕이':'장수풍뎅이','반디불':'반딧불','사우르스':'사우루스',
+  '지우게':'지우개','지우계':'지우개','테잎':'테이프','크래파스':'크레파스','크래용':'크레용','싸인펜':'사인펜','스캐치북':'스케치북',
+  '컴퓨타':'컴퓨터','텔레비젼':'텔레비전','리모콘':'리모컨','전자렌지':'전자레인지','전자랜지':'전자레인지','가스렌지':'가스레인지',
+  '후라이팬':'프라이팬','프라이펜':'프라이팬','숫가락':'숟가락','젖가락':'젓가락','베게':'베개','배게':'베개','커텐':'커튼','쇼파':'소파','삼푸':'샴푸',
+  '귀마게':'귀마개','병마게':'병마개','손톱깍기':'손톱깎이','손톱깎기':'손톱깎이','손톱깍이':'손톱깎이','연필깍기':'연필깎이','연필깎기':'연필깎이','연필깍이':'연필깎이',
+  '무릅':'무릎','팔굼치':'팔꿈치','눈꼽':'눈곱',
+  '뻐스':'버스','텍시':'택시','헬리곱터':'헬리콥터','로케트':'로켓','로보트':'로봇','트렉터':'트랙터','포크레인':'포클레인',
+  '엠블란스':'앰뷸런스','앰블런스':'앰뷸런스','앰뷸란스':'앰뷸런스','엠뷸런스':'앰뷸런스','엠블런스':'앰뷸런스',
+  '배드민튼':'배드민턴','베드민턴':'배드민턴','태니스':'테니스','스캐이트':'스케이트','바이얼린':'바이올린','플룻':'플루트','플릇':'플루트',
+  '템버린':'탬버린','트라이엥글':'트라이앵글','멜로디온':'멜로디언','캐스터넷츠':'캐스터네츠','꽹가리':'꽹과리','꽹꽈리':'꽹과리',
+  '롤러코스타':'롤러코스터','싼타':'산타','츄리':'트리','케롤':'캐럴','캐롤':'캐럴','아이스크린':'아이스크림','탠트':'텐트','렌턴':'랜턴',
+  '윳놀이':'윷놀이','숨박꼭질':'숨바꼭질','술레':'술래','미끄름틀':'미끄럼틀','씨소':'시소',
+  '케나다':'캐나다','뉴질렌드':'뉴질랜드','맥시코':'멕시코','배트남':'베트남','필립핀':'필리핀','싱가폴':'싱가포르','네델란드':'네덜란드','포르투칼':'포르투갈',
+  '에팰탑':'에펠탑','피라밋':'피라미드','파일롯':'파일럿',
+  '메세지':'메시지','악세사리':'액세서리','악세서리':'액세서리','엑세서리':'액세서리','까페':'카페','카폐':'카페','썬크림':'선크림',
+  '썬글라스':'선글라스','썬그라스':'선글라스','선그라스':'선글라스','스폰지':'스펀지','수퍼마켓':'슈퍼마켓','유투브':'유튜브','유투버':'유튜버',
+  '테블릿':'태블릿','타블렛':'태블릿','설레임':'설렘','설래임':'설렘',
+  '왠만':'웬만','어떻해':'어떡해','몇일':'며칠','금새':'금세','희안':'희한','설겆이':'설거지','빨레':'빨래','오랫만':'오랜만',
+  '되요':'돼요','됬':'됐','않돼':'안 돼','할께':'할게','갈께':'갈게'
+};
+const SPELL_KEYS = Object.keys(SPELL).sort((a,b)=>b.length-a.length);
+function fixSpell(s){ let t=String(s||''); for(const k of SPELL_KEYS) if(t.includes(k)) t=t.split(k).join(SPELL[k]); return t; }
+// 같은 답 비교용: 맞춤법을 고친 뒤 비교 → '떡볶기'와 '떡볶이'도 같은 답으로 인정
+const canon = s => norm(fixSpell(s));
+
 /* ---------------- DB 어댑터 (Firebase / 로컬 테스트) ---------------- */
 const DB = (()=>{
   let mode = 'mock', fdb = null, offset = 0;
@@ -1669,7 +1731,7 @@ const roomPath = code => `${DB_ROOT}/${code}`;
 /* ---------------- 공통 계산 ---------------- */
 const S = { role:null, code:null, pid:null, name:null, R:null, off:null, hostSid:null, ui:{} };
 function settings(){ return Object.assign(defaultSettings(), S.R?.meta?.settings||{}); }
-function defaultSettings(){ return {rounds:3, writeSec:90, turnSec:30, claimSec:15, voteSec:15, custom:'', useBase:true, autoNext:true, autoSec:15, teacherJudge:false}; }
+function defaultSettings(){ return {rounds:3, writeSec:90, turnSec:30, claimSec:15, voteSec:15, custom:'', useBase:true, autoNext:true, autoSec:15, teacherJudge:false, spell:'hint', banCustom:''}; }
 function cellsOf(pid,round){ return S.R?.boards?.[pid]?.['r'+round] || {}; }
 function filledCount(cells){ let n=0; for(let i=0;i<9;i++) if(cells['c'+i]?.t) n++; return n; }
 function unmarked(cells){ const a=[]; for(let i=0;i<9;i++){ const x=cells['c'+i]; if(x?.t && !x.m) a.push(i); } return a; }
@@ -1749,7 +1811,7 @@ function renderHome(msg){
     </div>
     <div class="card" style="font-size:15px;line-height:1.6">
       <h3>📖 규칙 한눈에</h3>
-      ① 주제 카드(주제 2개 중 하나 고르기)로 주제 3개를 정해요. 주제마다 답을 <b>3개</b>씩 빈 칸에 써요. (2단어 이하, 내 보드에 같은 답 금지)<br>
+      ① 주제 카드(주제 2개 중 하나 고르기)로 주제 3개를 정해요. 주제마다 답을 <b>3개</b>씩 빈 칸에 써요. (2단어 이하, 내 보드에 같은 답 금지, 바르고 고운 말만!)<br>
       ② 돌아가며 내 답 하나를 불러요.<br>
       &nbsp;· 여러 명과 같으면 ⭕ <b>1점</b><br>
       &nbsp;· 딱 <b>한 명</b>과 같으면 <b>징크스!</b> ⭕+★ <b>3점</b><br>
@@ -1773,6 +1835,7 @@ A.join = async ()=>{
   if(!name) return toast('이름을 써 주세요');
   const meta=await DB.get(roomPath(code)+'/meta');
   if(!meta) return toast('그런 방이 없어요');
+  { const b=banCheck(name, meta.settings?.banCustom); if(b) return toast(b.replace('🙅 ','🙅 이름은 ')); }
   const pid=hashName(name);
   const p=await DB.get(roomPath(code)+'/players/'+pid);
   const back = !!p?.name;           // 같은 이름으로 이미 있던 학생 → 재접속
@@ -1909,20 +1972,40 @@ function openWrite(i){
   const chips = tps.map(t=>{ const full=topicCount(cells,t)>=3 && !(x?.t && x.tp===t); return `<button class="t${t} ${t===tp?'':'off'}" ${full?'disabled':''} onclick="A.wtp(${t})">${t+1}. ${esc(st.topics?.['t'+t])} (${topicCount(cells,t)}/3)</button>`; }).join('');
   showSheet(`<h3>${x?.t?'답 고치기':'답 쓰기'}</h3><div class="chips">${chips}</div>
     <input id="ans" maxlength="16" placeholder="2단어 이하로 써요" value="${esc(x?.t||'')}" autocomplete="off">
-    <div class="warn" id="warn"></div>
+    <div class="warn" id="warn"></div><div class="spell" id="spell"></div>
     <div class="actions">${x?.t?`<button class="ghost" onclick="A.wdel()">지우기</button>`:''}<button class="ghost" onclick="hideSheet()">취소</button><button onclick="A.wsave()">✏️ 쓰기</button></div>`);
+  S.ui.wr.force={};
   const inp=$('#ans'); inp.focus(); inp.addEventListener('keydown',e=>{ if(e.key==='Enter') A.wsave(); });
+  inp.addEventListener('input',()=>{ S.ui.wr.force={}; liveCheck(); });
 }
 A.wtp = t => { S.ui.wr.tp=t; document.querySelectorAll('#sheet .chips button').forEach((b,k)=>b.classList.toggle('off',k!==t)); };
-A.wsave = (force) => {
+function liveCheck(){
+  const v=($('#ans')?.value||'').trim(); const w=$('#warn'), sp=$('#spell'); if(!w||!sp) return;
+  const b=v?banCheck(v,settings().banCustom):null; w.textContent=b||'';
+  const mode=settings().spell; const f=fixSpell(v);
+  sp.innerHTML = (!b && mode!=='off' && v && f!==v) ? `📝 맞춤법: <b>${esc(f)}</b> 아닐까요? <button class="sm teal" onclick="A.spellFix()">고치기</button>` : '';
+}
+A.spellFix = () => { const inp=$('#ans'); if(!inp) return; inp.value=fixSpell(inp.value); S.ui.wr.force={}; liveCheck(); inp.focus(); };
+A.wsave = (flag) => {
   const st=S.R.state; if(st.phase!=='write'){ hideSheet(); return; }
+  if(typeof flag==='string') S.ui.wr.force[flag]=true;
+  const force=S.ui.wr.force||{};
   const {i,tp}=S.ui.wr; const v=($('#ans').value||'').trim().replace(/\s+/g,' ');
   const cells=cellsOf(S.pid,st.round);
   if(!v) return $('#warn').textContent='답을 써 주세요';
-  for(let k=0;k<9;k++){ if(k!==i && cells['c'+k]?.t && norm(cells['c'+k].t)===norm(v)) return $('#warn').textContent='내 보드에 이미 같은 답이 있어요'; }
+  const bad=banCheck(v,settings().banCustom); if(bad) return $('#warn').textContent=bad;
+  const mode=settings().spell, fixed=fixSpell(v);
+  if(mode!=='off' && fixed!==v && !force.spell){
+    $('#spell').innerHTML='';
+    $('#warn').innerHTML = mode==='strict'
+      ? `📝 맞춤법을 고쳐야 써져요 → <b>${esc(fixed)}</b> <button class="sm teal" onclick="A.spellFix()">고치기</button>`
+      : `📝 맞춤법: <b>${esc(fixed)}</b> 아닐까요? <button class="sm teal" onclick="A.spellFix()">고치기</button> <button class="sm ghost" onclick="A.wsave('spell')">그대로 쓰기</button>`;
+    return;
+  }
+  for(let k=0;k<9;k++){ if(k!==i && cells['c'+k]?.t && canon(cells['c'+k].t)===canon(v)) return $('#warn').textContent='내 보드에 이미 같은 답이 있어요'; }
   const x=cells['c'+i];
   if(topicCount(cells,tp) >= 3 && !(x?.t && x.tp===tp)) return $('#warn').textContent='이 주제는 벌써 3개를 썼어요';
-  if(v.split(' ').length>2 && force!==true){ $('#warn').innerHTML='2단어까지만 써요! (사람·장소 이름은 괜찮아요) <button class="sm pink" onclick="A.wsave(true)">이름이라 그대로 쓰기</button>'; return; }
+  if(v.split(' ').length>2 && !force.name){ $('#warn').innerHTML='2단어까지만 써요! (사람·장소 이름은 괜찮아요) <button class="sm pink" onclick="A.wsave(\'name\')">이름이라 그대로 쓰기</button>'; return; }
   DB.set(roomPath(S.code)+`/boards/${S.pid}/r${st.round}/c${i}`, {t:v,tp});
   hideSheet();
 };
@@ -1990,11 +2073,18 @@ function renderHost(){
         <label>비슷한 답 신청 시간(초)</label><input type="number" min="5" max="60" step="1" value="${s.claimSec}" onchange="A.set('claimSec',this.value)">
         <label>투표 시간(초)</label><input type="number" min="5" max="60" step="1" value="${s.voteSec}" onchange="A.set('voteSec',this.value)">
         <label>비슷한 답은 학생 투표 없이 선생님이 판정</label><input type="checkbox" style="width:28px;height:28px" ${s.teacherJudge?'checked':''} onchange="A.set('teacherJudge',this.checked)">
+        <label>📝 맞춤법 검사</label><select style="padding:8px 10px;font-size:16px" onchange="A.set('spell',this.value)">
+          <option value="off" ${s.spell==='off'?'selected':''}>끄기</option>
+          <option value="hint" ${s.spell!=='off'&&s.spell!=='strict'?'selected':''}>알려 주기</option>
+          <option value="strict" ${s.spell==='strict'?'selected':''}>꼭 고치기</option></select>
+        <div class="muted" style="grid-column:1/3;font-size:14px;margin-top:-4px">알려 주기: 고칠 말을 보여 주고 그대로 쓸 수도 있어요 · 꼭 고치기: 고쳐야만 써져요<br>어느 경우든 ‘떡볶기’와 ‘떡볶이’처럼 맞춤법만 다른 답은 같은 답으로 쳐요</div>
         <label>라운드가 끝나면 순위를 보여 주고 자동으로 다음 라운드</label><input type="checkbox" style="width:28px;height:28px" ${s.autoNext!==false?'checked':''} onchange="A.set('autoNext',this.checked)">
         <label>순위표 보여 주는 시간(초)</label><input type="number" min="5" max="60" step="1" value="${s.autoSec}" onchange="A.set('autoSec',this.value)">
         <label>기본 주제 카드 ${TOPICS.length}개 쓰기</label><input type="checkbox" style="width:28px;height:28px" ${s.useBase!==false?'checked':''} onchange="A.set('useBase',this.checked)">
         <label style="grid-column:1/3">우리 반 주제 추가 (한 줄에 하나)</label>
         <textarea placeholder="예) 우리 학교 급식 메뉴&#10;5학년 사회 시간에 배운 것" onchange="A.set('custom',this.value)">${esc(s.custom||'')}</textarea>
+        <label style="grid-column:1/3">🙅 우리 반 금지어 추가 (한 줄에 하나) <span class="muted" style="font-size:14px">— 욕설·비속어·똥·오줌 같은 말은 이미 막혀 있어요</span></label>
+        <textarea style="height:80px" placeholder="예) 별명으로 놀리는 말" onchange="A.set('banCustom',this.value)">${esc(s.banCustom||'')}</textarea>
       </div></details>`;
     ctrl=`<button class="pink" style="font-size:26px;padding:14px 40px" ${n<2?'disabled':''} onclick="A.startGame()">▶ 게임 시작 (${n}명)</button>`;
   } else if(ph==='topic'){
@@ -2207,8 +2297,8 @@ function goNextTurn(st,msg){
 function doCall(pid,ci){
   const st=st0(); if(st.phase!=='turn' || st.order[st.turn]!==pid) return;
   const cells=cellsOf(pid,st.round); const x=cells['c'+ci]; if(!x?.t || x.m) return;
-  const n=norm(x.t); const auto={};
-  for(const p of st.order){ if(p===pid) continue; const cs=cellsOf(p,st.round); for(let i=0;i<9;i++){ const y=cs['c'+i]; if(y?.t && !y.m && norm(y.t)===n){ auto[p]=i; break; } } }
+  const n=canon(x.t); const auto={};
+  for(const p of st.order){ if(p===pid) continue; const cs=cellsOf(p,st.round); for(let i=0;i<9;i++){ const y=cs['c'+i]; if(y?.t && !y.m && canon(y.t)===n){ auto[p]=i; break; } } }
   st.callNo=(st.callNo||0)+1; st.call={pid,c:ci,t:x.t}; st.auto=auto; delete st.claims; delete st.ovr;
   st.phase='claim'; st.deadline=DB.now()+settings().claimSec*1000; st.msg='';
   if(!claimEligibleFor(st).length){ st.phase='claim'; st.deadline=DB.now()+1500; }
